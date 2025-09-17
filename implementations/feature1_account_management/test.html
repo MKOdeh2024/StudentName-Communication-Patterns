@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Feature 1: Customer Account Management Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .section { margin-bottom: 30px; border: 1px solid #ccc; padding: 20px; }
+        input, button { margin: 5px; padding: 8px; }
+        .result { margin-top: 10px; background: #f0f0f0; padding: 10px; white-space: pre-wrap; }
+    </style>
+</head>
+<body>
+    <h1>Feature 1: Customer Account Management Test</h1>
+
+    <div class="section">
+        <h2>Register</h2>
+        <input type="email" id="regEmail" placeholder="Email">
+        <input type="password" id="regPassword" placeholder="Password">
+        <input type="text" id="regName" placeholder="Name">
+        <button onclick="register()">Register</button>
+        <div id="regResult" class="result"></div>
+    </div>
+
+    <div class="section">
+        <h2>Login</h2>
+        <input type="email" id="loginEmail" placeholder="Email">
+        <input type="password" id="loginPassword" placeholder="Password">
+        <button onclick="login()">Login</button>
+        <div id="loginResult" class="result"></div>
+    </div>
+
+    <div class="section">
+        <h2>Get Profile</h2>
+        <button onclick="getProfile()">Get Profile</button>
+        <div id="profileResult" class="result"></div>
+    </div>
+
+    <div class="section">
+        <h2>Update Profile</h2>
+        <input type="text" id="updateName" placeholder="New Name">
+        <button onclick="updateProfile()">Update Profile</button>
+        <div id="updateResult" class="result"></div>
+    </div>
+
+    <div class="section">
+        <h2>Payment Methods</h2>
+        <button onclick="getPayments()">Get Payments</button>
+        <div id="paymentsResult" class="result"></div>
+        <br>
+        <input type="text" id="pmToken" placeholder="Payment Token (simulated)">
+        <input type="text" id="brand" placeholder="Brand" value="visa">
+        <input type="text" id="last4" placeholder="Last4" value="4242">
+        <input type="number" id="expMonth" placeholder="Expiry Month" value="12">
+        <input type="number" id="expYear" placeholder="Expiry Year" value="2030">
+        <button onclick="addPayment()">Add Payment</button>
+        <div id="addPaymentResult" class="result"></div>
+    </div>
+
+    <script>
+        let token = localStorage.getItem('token');
+
+        async function apiCall(endpoint, method = 'GET', body = null) {
+            const headers = { 'Content-Type': 'application/json' };
+            if (token) headers['Authorization'] = `Bearer ${token}`;
+            const response = await fetch(`http://localhost:3000/api/account${endpoint}`, {
+                method,
+                headers,
+                body: body ? JSON.stringify(body) : null
+            });
+            return response.json();
+        }
+
+        async function register() {
+            const email = document.getElementById('regEmail').value;
+            const password = document.getElementById('regPassword').value;
+            const name = document.getElementById('regName').value;
+            const result = await apiCall('/register', 'POST', { email, password, name });
+            document.getElementById('regResult').textContent = JSON.stringify(result, null, 2);
+        }
+
+        async function login() {
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+            const result = await apiCall('/login', 'POST', { email, password });
+            document.getElementById('loginResult').textContent = JSON.stringify(result, null, 2);
+            if (result.token) {
+                token = result.token;
+                localStorage.setItem('token', token);
+            }
+        }
+
+        async function getProfile() {
+            const result = await apiCall('/profile');
+            document.getElementById('profileResult').textContent = JSON.stringify(result, null, 2);
+        }
+
+        async function updateProfile() {
+            const name = document.getElementById('updateName').value;
+            const result = await apiCall('/profile', 'PUT', { name });
+            document.getElementById('updateResult').textContent = JSON.stringify(result, null, 2);
+        }
+
+        async function getPayments() {
+            const result = await apiCall('/payments');
+            document.getElementById('paymentsResult').textContent = JSON.stringify(result, null, 2);
+        }
+
+        async function addPayment() {
+            const card_number = document.getElementById('cardNumber').value;
+            const expiry = document.getElementById('expiry').value;
+            // Simulate tokenized add with idempotency
+            const pmToken = document.getElementById('pmToken').value || `tok_${Date.now()}`;
+            const brand = document.getElementById('brand').value;
+            const last4 = document.getElementById('last4').value;
+            const expiry_month = parseInt(document.getElementById('expMonth').value, 10);
+            const expiry_year = parseInt(document.getElementById('expYear').value, 10);
+            const idempKey = `pm_${pmToken}`;
+            const headers = { 'Content-Type': 'application/json' };
+            if (token) headers['Authorization'] = `Bearer ${token}`;
+            headers['Idempotency-Key'] = idempKey;
+            const response = await fetch(`http://localhost:3000/api/account/payments`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ token: pmToken, brand, last4, expiry_month, expiry_year })
+            });
+            const result = await response.json();
+            document.getElementById('addPaymentResult').textContent = JSON.stringify(result, null, 2);
+        }
+    </script>
+</body>
+</html>

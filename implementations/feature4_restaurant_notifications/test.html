@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Feature 4: Restaurant Order Notifications Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .section { margin-bottom: 30px; border: 1px solid #ccc; padding: 20px; }
+        input, button { margin: 5px; padding: 8px; }
+        .result { margin-top: 10px; background: #f0f0f0; padding: 10px; white-space: pre-wrap; }
+        #orders { height: 200px; overflow-y: auto; background: #fff; border: 1px solid #ccc; }
+    </style>
+</head>
+<body>
+    <h1>Feature 4: Restaurant Order Notifications Test</h1>
+
+    <div class="section">
+        <h2>Restaurant Dashboard</h2>
+        <input type="text" id="restaurantId" placeholder="Restaurant ID (e.g., rest123)" value="rest123">
+        <button onclick="joinRestaurant()">Join Restaurant</button>
+        <div id="orders" class="result"></div>
+    </div>
+
+    <div class="section">
+        <h2>Simulate New Order (Admin)</h2>
+        <input type="text" id="orderRestaurantId" placeholder="Restaurant ID" value="rest123">
+        <input type="text" id="orderId" placeholder="Order ID" value="order789">
+        <input type="text" id="items" placeholder="Items (JSON)" value='["Pizza", "Coke"]'>
+        <button onclick="sendTestOrder()">Send Test Order</button>
+        <div id="sendResult" class="result"></div>
+    </div>
+
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script>
+        const socket = io('http://localhost:3000');
+        let currentRestaurantId;
+
+        socket.on('connect', () => {
+            console.log('Connected to server');
+        });
+
+        socket.on('new_order', (order) => {
+            const ordersDiv = document.getElementById('orders');
+            ordersDiv.textContent += `[${new Date().toLocaleTimeString()}] NEW ORDER: ${JSON.stringify(order)}\n`;
+            ordersDiv.scrollTop = ordersDiv.scrollHeight;
+        });
+
+        function joinRestaurant() {
+            currentRestaurantId = document.getElementById('restaurantId').value;
+            socket.emit('join_restaurant', currentRestaurantId);
+            document.getElementById('orders').textContent = `Joined restaurant ${currentRestaurantId}\n`;
+        }
+
+        async function sendTestOrder() {
+            const restaurantId = document.getElementById('orderRestaurantId').value;
+            const orderId = document.getElementById('orderId').value;
+            const items = JSON.parse(document.getElementById('items').value);
+
+            const response = await fetch('http://localhost:3000/api/test-order', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ restaurantId, orderId, items })
+            });
+            const result = await response.json();
+            document.getElementById('sendResult').textContent = JSON.stringify(result, null, 2);
+        }
+    </script>
+</body>
+</html>

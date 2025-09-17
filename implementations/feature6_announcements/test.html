@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Feature 6: System-Wide Announcements Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .section { margin-bottom: 30px; border: 1px solid #ccc; padding: 20px; }
+        input, button, textarea { margin: 5px; padding: 8px; }
+        .announcements { height: 300px; overflow-y: auto; background: #f9f9f9; padding: 10px; border: 1px solid #ccc; margin-bottom: 10px; }
+        .announcement { margin: 10px 0; padding: 10px; background: #fff; border-radius: 5px; border-left: 4px solid #007bff; }
+        .announcement.warning { border-left-color: #ffc107; }
+        .announcement.error { border-left-color: #dc3545; }
+        .result { margin-top: 10px; background: #f0f0f0; padding: 10px; white-space: pre-wrap; }
+    </style>
+</head>
+<body>
+    <h1>Feature 6: System-Wide Announcements Test</h1>
+
+    <div class="section">
+        <h2>Announcements Feed</h2>
+        <button onclick="startListening()">Start Listening for Announcements</button>
+        <button onclick="stopListening()">Stop Listening</button>
+        <div id="announcements" class="announcements"></div>
+    </div>
+
+    <div class="section">
+        <h2>Publish Announcement (Admin)</h2>
+        <input type="text" id="title" placeholder="Announcement Title" value="Service Maintenance">
+        <br>
+        <textarea id="message" placeholder="Announcement Message" rows="3">We will be performing maintenance tonight from 2-4 AM.</textarea>
+        <br>
+        <select id="type">
+            <option value="info">Info</option>
+            <option value="warning">Warning</option>
+            <option value="error">Error</option>
+        </select>
+        <button onclick="publishAnnouncement()">Publish Announcement</button>
+        <div id="publishResult" class="result"></div>
+    </div>
+
+    <script>
+        let eventSource;
+
+        function startListening() {
+            if (eventSource) {
+                eventSource.close();
+            }
+            eventSource = new EventSource('http://localhost:3000/api/announcements/events');
+            eventSource.onmessage = function(event) {
+                const data = JSON.parse(event.data);
+                if (data.type === 'connected') {
+                    addAnnouncement('System', 'Connected to announcements feed', 'info');
+                } else {
+                    addAnnouncement(data.title, data.message, data.type);
+                }
+            };
+            eventSource.onerror = function() {
+                console.error('SSE error');
+                addAnnouncement('Error', 'Connection lost', 'error');
+            };
+        }
+
+        function stopListening() {
+            if (eventSource) {
+                eventSource.close();
+                eventSource = null;
+            }
+        }
+
+        function addAnnouncement(title, message, type = 'info') {
+            const announcementsDiv = document.getElementById('announcements');
+            const announcementDiv = document.createElement('div');
+            announcementDiv.className = `announcement ${type}`;
+            announcementDiv.innerHTML = `
+                <strong>${title}</strong><br>
+                <small>${new Date().toLocaleTimeString()}</small><br>
+                ${message}
+            `;
+            announcementsDiv.appendChild(announcementDiv);
+            announcementsDiv.scrollTop = announcementsDiv.scrollHeight;
+        }
+
+        async function publishAnnouncement() {
+            const title = document.getElementById('title').value;
+            const message = document.getElementById('message').value;
+            const type = document.getElementById('type').value;
+
+            const response = await fetch('http://localhost:3000/api/announcements/publish', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title, message, type })
+            });
+            const result = await response.json();
+            document.getElementById('publishResult').textContent = JSON.stringify(result, null, 2);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Feature 2: Order Tracking Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .section { margin-bottom: 30px; border: 1px solid #ccc; padding: 20px; }
+        input, button { margin: 5px; padding: 8px; }
+        .result { margin-top: 10px; background: #f0f0f0; padding: 10px; white-space: pre-wrap; }
+        #events { height: 200px; overflow-y: auto; background: #fff; border: 1px solid #ccc; }
+    </style>
+</head>
+<body>
+    <h1>Feature 2: Order Tracking Test</h1>
+
+    <div class="section">
+        <h2>Server-Sent Events (SSE) Tracking</h2>
+        <input type="text" id="orderIdSSE" placeholder="Order ID (e.g., order123)" value="order123">
+        <button onclick="startSSE()">Start SSE Tracking</button>
+        <button onclick="stopSSE()">Stop SSE Tracking</button>
+        <div id="events" class="result"></div>
+    </div>
+
+    <div class="section">
+        <h2>REST Polling Tracking (Fallback)</h2>
+        <input type="text" id="orderIdPoll" placeholder="Order ID (e.g., order456)" value="order456">
+        <button onclick="startPolling()">Start Polling</button>
+        <button onclick="stopPolling()">Stop Polling</button>
+        <div id="pollResult" class="result"></div>
+    </div>
+
+    <script>
+        let eventSource;
+        let pollInterval;
+
+        function startSSE() {
+            const orderId = document.getElementById('orderIdSSE').value;
+            if (eventSource) {
+                eventSource.close();
+            }
+            eventSource = new EventSource(`http://localhost:3000/api/orders/${orderId}/events`);
+            eventSource.onmessage = function(event) {
+                const data = JSON.parse(event.data);
+                const eventsDiv = document.getElementById('events');
+                eventsDiv.textContent += `[${new Date().toLocaleTimeString()}] ${JSON.stringify(data)}\n`;
+                eventsDiv.scrollTop = eventsDiv.scrollHeight;
+            };
+            eventSource.onerror = function() {
+                console.error('SSE error');
+            };
+        }
+
+        function stopSSE() {
+            if (eventSource) {
+                eventSource.close();
+                eventSource = null;
+            }
+        }
+
+        function startPolling() {
+            const orderId = document.getElementById('orderIdPoll').value;
+            pollInterval = setInterval(async () => {
+                const response = await fetch(`http://localhost:3000/api/orders/${orderId}/status`);
+                const data = await response.json();
+                document.getElementById('pollResult').textContent = `[${new Date().toLocaleTimeString()}] ${JSON.stringify(data)}`;
+            }, 5000); // Poll every 5 seconds for demo
+        }
+
+        function stopPolling() {
+            if (pollInterval) {
+                clearInterval(pollInterval);
+                pollInterval = null;
+            }
+        }
+    </script>
+</body>
+</html>

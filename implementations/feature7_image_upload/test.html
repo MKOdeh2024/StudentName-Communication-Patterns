@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Feature 7: Image Upload for Menu Items Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .section { margin-bottom: 30px; border: 1px solid #ccc; padding: 20px; }
+        input, button { margin: 5px; padding: 8px; }
+        .progress-container { margin: 10px 0; }
+        .progress-bar { width: 100%; height: 20px; background: #f0f0f0; border-radius: 10px; overflow: hidden; }
+        .progress-fill { height: 100%; background: #007bff; transition: width 0.3s; }
+        .result { margin-top: 10px; background: #f0f0f0; padding: 10px; white-space: pre-wrap; }
+        .log { height: 200px; overflow-y: auto; background: #f9f9f9; padding: 10px; border: 1px solid #ccc; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <h1>Feature 7: Image Upload for Menu Items Test</h1>
+
+    <div class="section">
+        <h2>Upload Image</h2>
+        <input type="file" id="imageFile" accept="image/*">
+        <button onclick="uploadImageTus()">Upload Image (tus)</button>
+        <div id="uploadResult" class="result"></div>
+    </div>
+
+    <div class="section">
+        <h2>Upload Progress</h2>
+        <div id="progressContainer" class="progress-container" style="display: none;">
+            <div class="progress-bar">
+                <div id="progressFill" class="progress-fill" style="width: 0%;"></div>
+            </div>
+            <div id="progressText">0%</div>
+        </div>
+        <div id="progressLog" class="log"></div>
+    </div>
+
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script>
+        const socket = io('http://localhost:3000');
+        let currentUploadId;
+
+        socket.on('connect', () => {
+            console.log('Connected to upload server');
+        });
+
+        socket.on('upload_progress', (data) => {
+            updateProgress(data);
+        });
+
+        async function uploadImageTus() {
+            const fileInput = document.getElementById('imageFile');
+            const file = fileInput.files[0];
+            if (!file) { alert('Please select an image file'); return; }
+
+            const endpoint = 'http://localhost:3000/api/image-upload/files/';
+            const metadata = new Map();
+            metadata.set('filename', file.name);
+            metadata.set('filetype', file.type);
+
+            const upload = new window.tus.Upload(file, {
+                endpoint,
+                metadata: Object.fromEntries(metadata),
+                onError: function (error) {
+                    document.getElementById('uploadResult').textContent = 'Upload failed: ' + error;
+                },
+                onProgress: function (bytesUploaded, bytesTotal) {
+                    const percentage = Math.floor(bytesUploaded / bytesTotal * 100);
+                    document.getElementById('progressContainer').style.display = 'block';
+                    updateProgress({ progress: percentage, message: 'Uploading...' });
+                },
+                onSuccess: function () {
+                    const url = upload.url;
+                    currentUploadId = url.split('/').pop();
+                    socket.emit('join_upload', currentUploadId);
+                    document.getElementById('uploadResult').textContent = JSON.stringify({ uploadId: currentUploadId, url }, null, 2);
+                }
+            });
+
+            upload.start();
+        }
+
+        function updateProgress(data) {
+            const progressFill = document.getElementById('progressFill');
+            const progressText = document.getElementById('progressText');
+            const progressLog = document.getElementById('progressLog');
+
+            progressFill.style.width = data.progress + '%';
+            progressText.textContent = data.progress + '% - ' + data.message;
+
+            progressLog.textContent += `[${new Date().toLocaleTimeString()}] ${data.message}\n`;
+            progressLog.scrollTop = progressLog.scrollHeight;
+        }
+    </script>
+    <script src="https://unpkg.com/tus-js-client@3.1.2/dist/tus.js"></script>
+</body>
+</html>
